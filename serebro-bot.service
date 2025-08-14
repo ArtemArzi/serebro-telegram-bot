@@ -1,0 +1,76 @@
+# Systemd service file for Serebro Telegram Bot
+# Optimized for Beget VPS deployment
+# 
+# Installation:
+# 1. Copy to /etc/systemd/system/serebro-bot.service
+# 2. Run: sudo systemctl daemon-reload
+# 3. Run: sudo systemctl enable serebro-bot
+# 4. Run: sudo systemctl start serebro-bot
+
+[Unit]
+Description=Serebro Beauty Salon Telegram Bot
+Documentation=https://github.com/serebro/telegram-bot
+After=network.target network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=serebro-bot
+Group=serebro-bot
+WorkingDirectory=/home/serebro-bot/serebro-telegram-bot
+Environment=PATH=/home/serebro-bot/serebro-telegram-bot/venv/bin
+
+# Main execution command
+ExecStart=/home/serebro-bot/serebro-telegram-bot/venv/bin/python main.py
+
+# Pre-start checks
+ExecStartPre=/bin/sh -c 'test -f /home/serebro-bot/serebro-telegram-bot/.env || (echo "Error: .env file not found" && exit 1)'
+ExecStartPre=/bin/sh -c 'test -f /home/serebro-bot/serebro-telegram-bot/service_account.json || (echo "Error: service_account.json not found" && exit 1)'
+
+# Restart configuration
+Restart=always
+RestartSec=10
+StartLimitBurst=5
+
+# Resource limits optimized for Beget VPS
+MemoryLimit=512M
+CPUQuota=50%
+TasksMax=50
+
+# Security settings
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/home/serebro-bot/serebro-telegram-bot/logs
+ReadWritePaths=/home/serebro-bot/serebro-telegram-bot/data
+
+# Environment variables
+EnvironmentFile=/home/serebro-bot/serebro-telegram-bot/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=ENVIRONMENT=production
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=serebro-bot
+
+# Process management
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+
+# Systemd service management commands:
+#
+# Check status:          sudo systemctl status serebro-bot
+# Start service:         sudo systemctl start serebro-bot
+# Stop service:          sudo systemctl stop serebro-bot
+# Restart service:       sudo systemctl restart serebro-bot
+# Enable auto-start:     sudo systemctl enable serebro-bot
+# Disable auto-start:    sudo systemctl disable serebro-bot
+# View logs:             sudo journalctl -u serebro-bot -f
+# View recent logs:      sudo journalctl -u serebro-bot -n 50

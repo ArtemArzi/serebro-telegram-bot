@@ -1,0 +1,75 @@
+# Production Requirements for Serebro Telegram Bot
+# Optimized for Beget VPS deployment with security and performance considerations
+
+# =============================================================================
+# CORE TELEGRAM BOT FRAMEWORK
+# =============================================================================
+aiogram==3.4.1
+
+# =============================================================================
+# GOOGLE SHEETS INTEGRATION
+# =============================================================================
+google-api-python-client==2.118.0
+google-auth==2.28.1
+google-auth-oauthlib==1.2.0
+google-auth-httplib2==0.2.0
+
+# =============================================================================
+# CORE UTILITIES
+# =============================================================================
+# Environment Management
+python-dotenv==1.0.1
+
+# Async File Operations
+aiofiles==23.2.1
+
+# HTTP Client (with security patches)
+aiohttp==3.9.3
+
+# Date/Time Utilities
+python-dateutil==2.8.2
+
+# =============================================================================
+# PRODUCTION LOGGING AND MONITORING
+# =============================================================================
+# Structured logging
+structlog==24.1.0
+
+# System monitoring
+psutil==5.9.8
+
+# Memory profiling (for debugging in production)
+memory-profiler==0.61.0
+
+# =============================================================================
+# PRODUCTION SECURITY AND PERFORMANCE
+# =============================================================================
+# Process management
+supervisor==4.2.5
+
+# Security headers and validation
+certifi==2024.2.2
+
+# Data validation and parsing
+pydantic==2.6.4
+
+# =============================================================================
+# ERROR TRACKING AND MONITORING (OPTIONAL)
+# =============================================================================
+# Uncomment if using Sentry for error tracking
+# sentry-sdk==1.40.6
+
+# =============================================================================
+# BACKUP AND DATA INTEGRITY
+# =============================================================================
+# Backup utilities
+schedule==1.2.2
+
+# =============================================================================
+# DEVELOPMENT DEPENDENCIES (DO NOT INCLUDE IN PRODUCTION)
+# =============================================================================
+# pytest==8.0.0
+# pytest-asyncio==0.23.5
+# flake8==7.0.0
+# black==24.2.0
+# mypy==1.8.0

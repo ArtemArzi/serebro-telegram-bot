@@ -1,0 +1,29 @@
+# Telegram Bot Framework
+aiogram==3.4.1
+
+# Google Sheets Integration
+google-api-python-client==2.118.0
+google-auth==2.28.1
+google-auth-oauthlib==1.2.0
+google-auth-httplib2==0.2.0
+
+# Environment Management
+python-dotenv==1.0.1
+
+# Async File Operations
+aiofiles==23.2.1
+
+# HTTP Client
+aiohttp==3.9.3
+
+# Date/Time Utilities
+python-dateutil==2.8.2
+
+# Logging and Utilities
+structlog==24.1.0
+
+# Optional: Development Dependencies
+# pytest==8.0.0
+# pytest-asyncio==0.23.5
+# flake8==7.0.0
+# black==24.2.0

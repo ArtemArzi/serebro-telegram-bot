@@ -1,0 +1,110 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+venv/
+ENV/
+env/
+.venv/
+
+# Environment Variables
+.env
+*.env
+
+# Google Credentials
+service_account.json
+*.json:Zone.Identifier
+
+# Documentation artifacts and temporary files
+SESSION_*.md
+CRITICAL_*.md
+INCIDENT_*.md
+*_SUMMARY.md
+*_IMPLEMENTATION*.md
+CONTEXT_*.md
+UX_*.md
+STATS_*.md
+MONTHLY_REPORTS_*.md
+GOOGLE_SHEETS_*.md
+PROJECT_STATUS.md
+comprehensive_*.py
+debug_*.py
+test_*.py
+diagnose_*.py
+diagnostic_*.json
+*_results.json
+cleanup_*.py
+improvements_*.py
+monthly_report_daemon.py
+
+# Temporary images
+*.jpg
+*.jpeg
+*.png
+*.gif
+photo_*
+
+# Duplicate documentation folder
+Project\ documentation/
+
+# Logs
+logs/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+
+# Database files (if added later)
+*.db
+*.sqlite
+*.sqlite3
+
+# Coverage reports
+htmlcov/
+.coverage
+.coverage.*
+
+# Pytest
+.pytest_cache/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
