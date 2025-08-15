@@ -1,0 +1,52 @@
+[Unit]
+Description=Serebro Beauty Salon Telegram Bot
+Documentation=https://github.com/ArtemArzi/serebro-telegram-bot
+After=network.target network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=artem
+Group=artem
+WorkingDirectory=/home/artem/serebro-telegram-bot
+Environment=PATH=/home/artem/serebro-telegram-bot/venv/bin
+
+# Main execution command
+ExecStart=/home/artem/serebro-telegram-bot/venv/bin/python main.py
+
+# Pre-start checks
+ExecStartPre=/bin/sh -c 'test -f /home/artem/serebro-telegram-bot/.env || (echo "Error: .env file not found" && exit 1)'
+ExecStartPre=/bin/sh -c 'test -f /home/artem/serebro-telegram-bot/service_account.json || (echo "Error: service_account.json not found" && exit 1)'
+
+# Restart configuration
+Restart=always
+RestartSec=10
+StartLimitBurst=5
+
+# Resource limits optimized for VPS
+MemoryLimit=512M
+CPUQuota=50%
+TasksMax=50
+
+# Security settings
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+# Environment variables
+EnvironmentFile=/home/artem/serebro-telegram-bot/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=ENVIRONMENT=production
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=serebro-bot
+
+# Process management
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

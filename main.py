@@ -23,7 +23,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 # Local imports
 from config.settings import settings
 from handlers import start, media
-from utils.logging_config import setup_logging
+from utils.logging_config import setup_logging, BotLoggers
 
 
 async def main():
@@ -31,7 +31,7 @@ async def main():
     
     # Setup logging
     setup_logging()
-    logger = logging.getLogger(__name__)
+    logger = BotLoggers.get_main_logger()
     
     logger.info("🤖 Starting Serebro Telegram Bot...")
     logger.info(f"📊 Environment: {getattr(settings, 'ENVIRONMENT', 'production')}")
@@ -41,8 +41,8 @@ async def main():
         logger.error("❌ BOT_TOKEN is not set in environment variables")
         sys.exit(1)
     
-    if not settings.GOOGLE_SHEETS_ID:
-        logger.error("❌ GOOGLE_SHEETS_ID is not set in environment variables")
+    if not settings.GOOGLE_SPREADSHEET_ID:
+        logger.error("❌ GOOGLE_SPREADSHEET_ID is not set in environment variables")
         sys.exit(1)
     
     # Check for service account file

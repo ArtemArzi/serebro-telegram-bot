@@ -182,13 +182,27 @@ def log_async_function_call(logger_name: str = None):
 # Initialize logging
 bot_logger = BotLogger()
 
+# Standalone setup function for backwards compatibility
+def setup_logging():
+    """
+    Standalone function to setup logging for the bot.
+    This function initializes the global bot_logger instance.
+    """
+    global bot_logger
+    if bot_logger is None:
+        bot_logger = BotLogger()
+    else:
+        # Re-setup logging if already initialized
+        bot_logger.setup_logging()
+
 # Export logging components
 __all__ = [
     "BotLogger",
-    "LoggerMixin",
+    "LoggerMixin", 
     "LogContext",
     "BotLoggers",
     "log_function_call",
     "log_async_function_call",
-    "bot_logger"
+    "bot_logger",
+    "setup_logging"
 ]
