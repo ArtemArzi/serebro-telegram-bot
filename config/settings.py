@@ -29,7 +29,7 @@ class Settings:
     
     # Salon Configuration
     SALONS: List[str] = [
-        "Энтузиастов 14",
+        "SELF LAB",
         "Чернышевского 104", 
         "Проспект октября 48",
         "Проспект октября 107а",
