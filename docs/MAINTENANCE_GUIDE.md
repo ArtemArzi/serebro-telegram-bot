@@ -135,7 +135,7 @@ curl -s https://www.google.com/appsstatus/dashboard/
 # Google Cloud Console -> APIs & Services -> Quotas
 
 # 3. Временное решение - переключение на backup таблицу
-export GOOGLE_SHEETS_ID="backup_sheet_id"
+export GOOGLE_SPREADSHEET_ID="backup_sheet_id"
 sudo systemctl restart serebro-bot
 ```
 

@@ -164,6 +164,7 @@ async def cmd_test_sheets(message: Message):
             test_result = await sheets_service.add_upload_record(
                 name="TEST USER",
                 salon="TEST SALON",
+                master_category="VIP МАСТЕР",
                 photo_count=1,
                 video_count=1,
                 telegram_id=999999999  # Dummy ID

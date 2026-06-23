@@ -35,6 +35,13 @@ class Settings:
         "Проспект октября 107а",
         "Энтузиастов 16"
     ]
+
+    # Master Category Configuration
+    MASTER_CATEGORIES: List[str] = [
+        "МАСТЕР 1 КАТЕГОРИИ",
+        "ТОП МАСТЕР",
+        "VIP МАСТЕР"
+    ]
     
     # File Upload Limits
     MAX_PHOTOS_PER_UPLOAD: int = int(os.getenv("MAX_PHOTOS_PER_UPLOAD", "10"))
@@ -52,11 +59,12 @@ class Settings:
     SHEETS_COLUMNS = {
         "name": "A",           # Имя Фамилия
         "salon": "B",          # Адрес салона
-        "date": "C",           # Дата
-        "photo_count": "D",    # Количество фото
-        "video_count": "E",    # Количество видео
-        "score": "F",          # Баллы (0, 1, 2)
-        "telegram_id": "G"     # Telegram ID для статистики
+        "master_category": "C", # Категория мастера
+        "date": "D",           # Дата
+        "photo_count": "E",    # Количество фото
+        "video_count": "F",    # Количество видео
+        "score": "G",          # Баллы (0, 1, 2)
+        "telegram_id": "H"     # Telegram ID для статистики
     }
     
     # Validation
@@ -112,15 +120,18 @@ class Messages:
 2. Можете выбрать до 10 фото и 5 видео одновременно
 3. Отправьте как альбом или по отдельности
 4. После загрузки выберите ваш салон
-5. Укажите ваше имя как в программе yclients
+5. Выберите категорию мастера
+6. Укажите ваше имя как в программе yclients
 
 ⚠️ Максимальный размер файла: 50MB
     """
     
     # Shortened version for callback alerts (under 200 chars)
-    UPLOAD_INSTRUCTION_SHORT = """📸 Выберите фото/видео (до 10 фото, 5 видео), отправьте как альбом, затем выберите салон и введите имя как в yclients. Макс. размер: 50MB"""
+    UPLOAD_INSTRUCTION_SHORT = """📸 Выберите фото/видео (до 10 фото, 5 видео), затем салон, категорию мастера и имя как в yclients. Макс. размер: 50MB"""
     
     CHOOSE_SALON = "📍 Выберите ваш салон:"
+
+    CHOOSE_MASTER_CATEGORY = "🏷️ Выберите категорию мастера:"
     
     ENTER_NAME = """
 👤 Введите ваше имя и фамилию 
@@ -134,6 +145,7 @@ class Messages:
 • Фото: {photo_count}
 • Видео: {video_count}
 • Салон: {salon}
+• Категория: {master_category}
 • Имя: {name}
 
 Ваши работы переданы на оценку. Баллы будут проставлены в ближайшее время.
@@ -188,6 +200,7 @@ class Messages:
 
 👤 Имя: {name}
 📍 Салон: {salon}
+🏷️ Категория: {master_category}
 📅 Дата: {date}
 📸 Фото: {photo_count}
 🎥 Видео: {video_count}
@@ -215,7 +228,11 @@ class Messages:
 • Укажите, в каком салоне выполнена работа
 • Это важно для правильной статистики
 
-4️⃣ Указание имени:
+4️⃣ Категория мастера:
+• Выберите вашу текущую категорию
+• Это нужно для корректной аналитики
+
+5️⃣ Указание имени:
 • Введите имя точно как в yclients
 • Это нужно для связи с базой данных
 

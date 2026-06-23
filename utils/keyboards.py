@@ -47,13 +47,39 @@ class Keyboards:
         
         keyboard = InlineKeyboardMarkup(inline_keyboard=salon_buttons)
         return keyboard
+
+    @staticmethod
+    def master_category_selection() -> InlineKeyboardMarkup:
+        """Keyboard for master category selection"""
+        category_buttons = []
+        for i, category in enumerate(settings.MASTER_CATEGORIES):
+            category_buttons.append([
+                InlineKeyboardButton(
+                    text=f"🏷️ {category}",
+                    callback_data=f"master_category_{i}"
+                )
+            ])
+
+        category_buttons.append([
+            InlineKeyboardButton(text="◀️ Назад к салонам", callback_data="back_to_salon")
+        ])
+
+        keyboard = InlineKeyboardMarkup(inline_keyboard=category_buttons)
+        return keyboard
     
     @staticmethod
-    def upload_confirmation(salon: str, name: str, photo_count: int, video_count: int) -> InlineKeyboardMarkup:
+    def upload_confirmation(
+        salon: str,
+        name: str,
+        photo_count: int,
+        video_count: int,
+        master_category: str = ""
+    ) -> InlineKeyboardMarkup:
         """Confirmation keyboard for upload"""
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="✅ Подтвердить", callback_data="confirm_upload")],
             [InlineKeyboardButton(text="✏️ Изменить имя", callback_data="edit_name")],
+            [InlineKeyboardButton(text="🏷️ Изменить категорию", callback_data="edit_master_category")],
             [InlineKeyboardButton(text="📍 Изменить салон", callback_data="edit_salon")],
             [InlineKeyboardButton(text="❌ Отменить", callback_data="cancel_upload")]
         ])
@@ -156,15 +182,18 @@ class CallbackData:
     
     # Upload process
     SALON_PREFIX = "salon_"
+    MASTER_CATEGORY_PREFIX = "master_category_"
     CONFIRM_UPLOAD = "confirm_upload"
     CANCEL_UPLOAD = "cancel_upload"
     BACK_TO_UPLOAD = "back_to_upload"
+    BACK_TO_SALON = "back_to_salon"
     SHOW_INSTRUCTION = "show_instruction"
     CONTINUE_UPLOAD = "continue_upload"
     SHOW_UPLOADED = "show_uploaded"
     
     # Edit actions
     EDIT_NAME = "edit_name"
+    EDIT_MASTER_CATEGORY = "edit_master_category"
     EDIT_SALON = "edit_salon"
     
     # Stats actions
@@ -186,6 +215,18 @@ class CallbackData:
     def is_salon_callback(callback_data: str) -> bool:
         """Check if callback data is salon selection"""
         return callback_data.startswith(CallbackData.SALON_PREFIX)
+
+    @staticmethod
+    def parse_master_category_callback(callback_data: str) -> int:
+        """Parse master category index from callback data"""
+        if callback_data.startswith(CallbackData.MASTER_CATEGORY_PREFIX):
+            return int(callback_data[len(CallbackData.MASTER_CATEGORY_PREFIX):])
+        raise ValueError(f"Invalid master category callback data: {callback_data}")
+
+    @staticmethod
+    def is_master_category_callback(callback_data: str) -> bool:
+        """Check if callback data is master category selection"""
+        return callback_data.startswith(CallbackData.MASTER_CATEGORY_PREFIX)
 
 # Keyboard utils
 class KeyboardUtils:

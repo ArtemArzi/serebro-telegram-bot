@@ -17,6 +17,27 @@ logger = BotLoggers.get_service_logger("google_sheets")
 
 class GoogleSheetsService:
     """Service for interacting with Google Sheets API"""
+
+    HEADERS = [
+        "Имя Фамилия",
+        "Адрес салона",
+        "Категория мастера",
+        "Дата",
+        "Количество фото",
+        "Количество видео",
+        "Баллы",
+        "Telegram ID"
+    ]
+
+    LEGACY_HEADERS = [
+        "Имя Фамилия",
+        "Адрес салона",
+        "Дата",
+        "Количество фото",
+        "Количество видео",
+        "Баллы",
+        "Telegram ID"
+    ]
     
     def __init__(self):
         self.service = None
@@ -105,49 +126,132 @@ class GoogleSheetsService:
             result = await self._execute_request(
                 self.service.spreadsheets().values().get(
                     spreadsheetId=self.spreadsheet_id,
-                    range=f"{self.sheet_name}!A1:G1"
+                    range=f"{self.sheet_name}!A1:H1"
                 )
             )
             
             values = result.get('values', [])
+            current_headers = values[0] if values else []
+
+            if current_headers == self.HEADERS:
+                logger.info("Headers already exist in spreadsheet")
+                return
+
+            if current_headers == self.LEGACY_HEADERS:
+                await self._insert_master_category_column()
             
             # If no headers or incomplete headers, add them
-            if not values or len(values[0]) < 7:
-                headers = [
-                    "Имя Фамилия",
-                    "Адрес салона", 
-                    "Дата",
-                    "Количество фото",
-                    "Количество видео",
-                    "Баллы",
-                    "Telegram ID"
-                ]
-                
-                await self._execute_request(
-                    self.service.spreadsheets().values().update(
-                        spreadsheetId=self.spreadsheet_id,
-                        range=f"{self.sheet_name}!A1:G1",
-                        valueInputOption='RAW',
-                        body={'values': [headers]}
-                    )
+            await self._execute_request(
+                self.service.spreadsheets().values().update(
+                    spreadsheetId=self.spreadsheet_id,
+                    range=f"{self.sheet_name}!A1:H1",
+                    valueInputOption='RAW',
+                    body={'values': [self.HEADERS]}
                 )
-                
-                logger.info("Headers added to spreadsheet")
-            else:
-                logger.info("Headers already exist in spreadsheet")
+            )
+
+            logger.info("Headers added or updated in spreadsheet")
             
         except Exception as e:
             logger.error(f"Failed to ensure headers: {e}")
             # Continue execution even if headers fail
+
+    async def _insert_master_category_column(self):
+        """Insert category column into legacy sheets before the date column"""
+        spreadsheet = await self._execute_request(
+            self.service.spreadsheets().get(
+                spreadsheetId=self.spreadsheet_id
+            )
+        )
+
+        target_sheet = next(
+            sheet for sheet in spreadsheet['sheets']
+            if sheet['properties']['title'] == self.sheet_name
+        )
+        sheet_id = target_sheet['properties']['sheetId']
+
+        await self._execute_request(
+            self.service.spreadsheets().batchUpdate(
+                spreadsheetId=self.spreadsheet_id,
+                body={
+                    'requests': [
+                        {
+                            'insertDimension': {
+                                'range': {
+                                    'sheetId': sheet_id,
+                                    'dimension': 'COLUMNS',
+                                    'startIndex': 2,
+                                    'endIndex': 3
+                                },
+                                'inheritFromBefore': False
+                            }
+                        }
+                    ]
+                }
+            )
+        )
+
+        logger.info("Inserted master category column into legacy spreadsheet")
     
     async def _execute_request(self, request):
         """Execute Google Sheets API request in thread pool"""
         loop = asyncio.get_event_loop()
         return await loop.run_in_executor(None, request.execute)
+
+    def _build_upload_row(
+        self,
+        name: str,
+        salon: str,
+        master_category: str,
+        photo_count: int,
+        video_count: int,
+        telegram_id: int,
+        upload_date: datetime
+    ) -> List[Any]:
+        """Build a spreadsheet row using the current A:H upload schema"""
+        return [
+            name,
+            salon,
+            master_category,
+            upload_date.strftime("%Y-%m-%d %H:%M:%S"),
+            photo_count,
+            video_count,
+            "",  # Баллы - будет заполнено вручную
+            telegram_id
+        ]
+
+    def _parse_upload_row(self, row: List[Any]) -> Optional[Dict[str, Any]]:
+        """Parse upload row from current A:H schema or legacy A:G schema"""
+        if len(row) >= 8:
+            return {
+                'name': row[0],
+                'salon': row[1],
+                'master_category': row[2],
+                'date': row[3],
+                'photos': self._safe_int_parse(row[4], "photos"),
+                'videos': self._safe_int_parse(row[5], "videos"),
+                'score': self._safe_int_parse(row[6], "score"),
+                'telegram_id': self._safe_int_parse(row[7], "telegram_id")
+            }
+
+        if len(row) >= 7:
+            return {
+                'name': row[0],
+                'salon': row[1],
+                'master_category': "",
+                'date': row[2],
+                'photos': self._safe_int_parse(row[3], "photos"),
+                'videos': self._safe_int_parse(row[4], "videos"),
+                'score': self._safe_int_parse(row[5], "score"),
+                'telegram_id': self._safe_int_parse(row[6], "telegram_id")
+            }
+
+        return None
     
     async def add_upload_record(self, 
                               name: str,
                               salon: str,
+                              master_category: str,
                               photo_count: int,
                               video_count: int,
                               telegram_id: int,
@@ -167,15 +271,15 @@ class GoogleSheetsService:
                 upload_date = datetime.now()
             
             # Prepare row data
-            row_data = [
-                name,
-                salon,
-                upload_date.strftime("%Y-%m-%d %H:%M:%S"),
-                photo_count,
-                video_count,
-                "",  # Баллы - будет заполнено вручную
-                telegram_id
-            ]
+            row_data = self._build_upload_row(
+                name=name,
+                salon=salon,
+                master_category=master_category,
+                photo_count=photo_count,
+                video_count=video_count,
+                telegram_id=telegram_id,
+                upload_date=upload_date
+            )
             
             # Find next available row to ensure correct column placement
             # This fixes the issue where append() was placing data in columns G-M instead of A-G
@@ -190,7 +294,7 @@ class GoogleSheetsService:
             next_row = current_rows + 1
             
             # Use update with specific range instead of append to ensure correct placement
-            specific_range = f"{self.sheet_name}!A{next_row}:G{next_row}"
+            specific_range = f"{self.sheet_name}!A{next_row}:H{next_row}"
             
             api_result = await self._execute_request(
                 self.service.spreadsheets().values().update(
@@ -201,7 +305,10 @@ class GoogleSheetsService:
                 )
             )
             
-            logger.info(f"Added upload record for user {telegram_id}: {name} from {salon}")
+            logger.info(
+                f"Added upload record for user {telegram_id}: {name} from {salon}, "
+                f"category={master_category}"
+            )
             result['success'] = True
             result['message'] = 'Record successfully added to Google Sheets'
             return result
@@ -249,7 +356,7 @@ class GoogleSheetsService:
             result = await self._execute_request(
                 self.service.spreadsheets().values().get(
                     spreadsheetId=self.spreadsheet_id,
-                    range=f"{self.sheet_name}!A:G"
+                    range=f"{self.sheet_name}!A:H"
                 )
             )
             
@@ -272,7 +379,8 @@ class GoogleSheetsService:
             matching_date_rows = 0
             
             for row_idx, row in enumerate(rows):
-                if len(row) < 7:
+                row_data = self._parse_upload_row(row)
+                if row_data is None:
                     logger.warning(f"Row {row_idx + 2} has insufficient columns: {len(row)}")
                     continue
                 
@@ -280,11 +388,10 @@ class GoogleSheetsService:
                 
                 try:
                     # Check if this row belongs to the user
-                    row_telegram_id_str = str(row[6]).strip() if row[6] else ""
-                    if not row_telegram_id_str:
+                    row_telegram_id = row_data['telegram_id']
+                    if row_telegram_id == 0:
                         continue
-                        
-                    row_telegram_id = int(row_telegram_id_str)
+
                     if row_telegram_id != telegram_id:
                         continue
                     
@@ -292,7 +399,7 @@ class GoogleSheetsService:
                     logger.debug(f"Found row for user {telegram_id}: {row}")
                     
                     # Parse date with multiple format support
-                    date_str = str(row[2]).strip() if row[2] else ""
+                    date_str = str(row_data['date']).strip() if row_data['date'] else ""
                     if not date_str:
                         logger.warning(f"Empty date in row {row_idx + 2}")
                         continue
@@ -308,12 +415,15 @@ class GoogleSheetsService:
                         continue
                     
                     matching_date_rows += 1
-                    logger.debug(f"Processing data for {upload_date}: photos={row[3]}, videos={row[4]}, score={row[5]}")
+                    logger.debug(
+                        f"Processing data for {upload_date}: photos={row_data['photos']}, "
+                        f"videos={row_data['videos']}, score={row_data['score']}"
+                    )
                     
                     # Count photos and videos
-                    photos = self._safe_int_parse(row[3], "photos")
-                    videos = self._safe_int_parse(row[4], "videos")
-                    score = self._safe_int_parse(row[5], "score")
+                    photos = row_data['photos']
+                    videos = row_data['videos']
+                    score = row_data['score']
                     
                     total_photos += photos
                     total_videos += videos
@@ -432,7 +542,7 @@ class GoogleSheetsService:
             result = await self._execute_request(
                 self.service.spreadsheets().values().get(
                     spreadsheetId=self.spreadsheet_id,
-                    range=f"{self.sheet_name}!A:G"
+                    range=f"{self.sheet_name}!A:H"
                 )
             )
             
@@ -457,14 +567,16 @@ class GoogleSheetsService:
             logger.info(f"Raw data rows: {len(values)} total, {len(rows)} data rows")
             
             for row in rows:
-                if len(row) < 7:
+                row_data = self._parse_upload_row(row)
+                if row_data is None:
                     continue
                 
                 try:
                     # Parse row data
-                    name = row[0]
-                    salon = row[1]
-                    date_str = str(row[2]).strip() if row[2] else ""
+                    name = row_data['name']
+                    salon = row_data['salon']
+                    master_category = row_data['master_category']
+                    date_str = str(row_data['date']).strip() if row_data['date'] else ""
                     
                     if not date_str:
                         continue
@@ -483,10 +595,10 @@ class GoogleSheetsService:
                     logger.debug(f"Processing row: {name} from {salon} on {upload_date.strftime('%d.%m.%Y')}")
                     
                     # Use improved parsing for numbers
-                    photos = self._safe_int_parse(row[3], "photos")
-                    videos = self._safe_int_parse(row[4], "videos")
-                    score = self._safe_int_parse(row[5], "score")
-                    telegram_id = self._safe_int_parse(row[6], "telegram_id")
+                    photos = row_data['photos']
+                    videos = row_data['videos']
+                    score = row_data['score']
+                    telegram_id = row_data['telegram_id']
                     
                     if telegram_id == 0:
                         continue
@@ -496,6 +608,7 @@ class GoogleSheetsService:
                         users_data[telegram_id] = {
                             'name': name,
                             'salon': salon,
+                            'master_category': master_category,
                             'telegram_id': telegram_id,
                             'uploads': 0,
                             'photos': 0,
@@ -553,7 +666,7 @@ class GoogleSheetsService:
             result = await self._execute_request(
                 self.service.spreadsheets().values().get(
                     spreadsheetId=self.spreadsheet_id,
-                    range=f"{self.sheet_name}!A:G"
+                    range=f"{self.sheet_name}!A:H"
                 )
             )
             
@@ -566,21 +679,23 @@ class GoogleSheetsService:
             rows = values[1:]  # Skip headers
             
             for row in rows:
-                if len(row) < 7:
+                row_data = self._parse_upload_row(row)
+                if row_data is None:
                     continue
                 
                 try:
-                    row_telegram_id = self._safe_int_parse(row[6], "telegram_id")
+                    row_telegram_id = row_data['telegram_id']
                     if row_telegram_id != telegram_id:
                         continue
                     
                     upload_data = {
-                        'name': row[0],
-                        'salon': row[1],
-                        'date': row[2],
-                        'photos': self._safe_int_parse(row[3], "photos"),
-                        'videos': self._safe_int_parse(row[4], "videos"),
-                        'score': self._safe_int_parse(row[5], "score"),
+                        'name': row_data['name'],
+                        'salon': row_data['salon'],
+                        'master_category': row_data['master_category'],
+                        'date': row_data['date'],
+                        'photos': row_data['photos'],
+                        'videos': row_data['videos'],
+                        'score': row_data['score'],
                         'telegram_id': row_telegram_id
                     }
                     

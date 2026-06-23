@@ -52,7 +52,7 @@ async def process_media_group(media_group_id: str, timeout: float = 3.0)
 
 ### Forward Media Function
 ```python
-async def forward_media_to_admin(bot, photos: list, videos: list, name: str, salon: str, user_id: int)
+async def forward_media_to_admin(bot, photos: list, videos: list, name: str, salon: str, master_category: str, user_id: int)
 ```
 **Описание:** Пересылка медиафайлов в админ-чат  
 **Параметры:**
@@ -61,6 +61,7 @@ async def forward_media_to_admin(bot, photos: list, videos: list, name: str, sal
 - `videos: list` - список видео  
 - `name: str` - имя пользователя
 - `salon: str` - название салона
+- `master_category: str` - категория мастера
 - `user_id: int` - ID пользователя
 
 **Поведение:**
@@ -82,23 +83,24 @@ class GoogleSheetsService:
             scopes=['https://www.googleapis.com/auth/spreadsheets']
         )
         self.service = build('sheets', 'v4', credentials=self.credentials)
-        self.sheet_id = settings.GOOGLE_SHEETS_ID
+        self.sheet_id = settings.GOOGLE_SPREADSHEET_ID
 ```
 
 ### Core Methods
 
 #### Add User Data
 ```python
-async def add_user_data(self, user_id: int, name: str, salon: str, 
-                       total_photos: int, total_videos: int) -> dict
+async def add_upload_record(self, name: str, salon: str, master_category: str,
+                            photo_count: int, video_count: int, telegram_id: int) -> dict
 ```
 **Описание:** Добавление данных пользователя в таблицу  
 **Параметры:**
 - `user_id: int` - Telegram ID пользователя
 - `name: str` - имя и фамилия
 - `salon: str` - название салона
-- `total_photos: int` - количество фото
-- `total_videos: int` - количество видео
+- `master_category: str` - категория мастера
+- `photo_count: int` - количество фото
+- `video_count: int` - количество видео
 
 **Возвращает:**
 ```python
@@ -110,9 +112,9 @@ async def add_user_data(self, user_id: int, name: str, salon: str,
 ```
 
 **Google Sheets Structure:**
-| Column A | Column B | Column C | Column D | Column E | Column F | Column G |
-|----------|----------|----------|----------|----------|----------|----------|
-| Timestamp | User ID | Name | Salon | Total Photos | Total Videos | Upload Count |
+| Column A | Column B | Column C | Column D | Column E | Column F | Column G | Column H |
+|----------|----------|----------|----------|----------|----------|----------|----------|
+| Name | Salon | Master Category | Date | Photo Count | Video Count | Score | Telegram ID |
 
 #### Get User Statistics
 ```python
@@ -136,8 +138,8 @@ async def get_user_stats(self, user_id: int) -> dict
 
 **Логика поиска:**
 1. Получает все строки из таблицы
-2. Фильтрует по `user_id` в колонке B
-3. Фильтрует по текущему месяцу в timestamp (колонка A)
+2. Фильтрует по `telegram_id` в колонке H
+3. Фильтрует по текущему месяцу в дате (колонка D)
 4. Суммирует значения по всем найденным записям
 
 #### Get Monthly Report
@@ -160,6 +162,7 @@ async def get_monthly_report(self, month: int = None, year: int = None) -> dict
         {
             'name': str,
             'salon': str,
+            'master_category': str,
             'photos': int,
             'videos': int,
             'uploads': int
@@ -181,7 +184,7 @@ async def get_monthly_report(self, month: int = None, year: int = None) -> dict
 try:
     result = service.spreadsheets().values().get(
         spreadsheetId=sheet_id,
-        range='A:G'
+        range='A:H'
     ).execute()
 except HttpError as error:
     logger.error(f"Google Sheets API error: {error}")
@@ -203,6 +206,7 @@ except HttpError as error:
 class UploadStates(StatesGroup):
     waiting_for_media = State()     # Ожидание медиафайлов
     waiting_for_salon = State()     # Выбор салона
+    waiting_for_master_category = State()  # Выбор категории мастера
     waiting_for_name = State()      # Ввод имени
     confirming_upload = State()     # Подтверждение данных
 ```
@@ -215,7 +219,8 @@ class StateData:
     PHOTO_COUNT = "photo_count"     # счетчик фото
     VIDEO_COUNT = "video_count"     # счетчик видео
     SALON = "salon"                 # выбранный салон
-    NAME = "name"                   # введенное имя
+    MASTER_CATEGORY = "master_category"  # выбранная категория мастера
+    USER_NAME = "user_name"         # введенное имя
 ```
 
 ### State Management
@@ -279,6 +284,7 @@ class CallbackData:
     # Подтверждение
     CONFIRM_UPLOAD = "confirm_upload"
     EDIT_NAME = "edit_name"
+    EDIT_MASTER_CATEGORY = "edit_master_category"
     EDIT_SALON = "edit_salon"
 ```
 
@@ -290,11 +296,12 @@ class CallbackData:
 1. **Start** → User clicks "Загрузить работы"
 2. **Media State** → `waiting_for_media` + media collection
 3. **Salon State** → `waiting_for_salon` + salon selection  
-4. **Name State** → `waiting_for_name` + name input
-5. **Confirm State** → `confirming_upload` + data review
-6. **Save** → Google Sheets API call
-7. **Forward** → Media files to admin chat
-8. **Complete** → State cleared + success message
+4. **Category State** → `waiting_for_master_category` + master category selection
+5. **Name State** → `waiting_for_name` + name input
+6. **Confirm State** → `confirming_upload` + data review
+7. **Save** → Google Sheets API call
+8. **Forward** → Media files to admin chat
+9. **Complete** → State cleared + success message
 
 ### Statistics Request Flow
 1. **Request** → User clicks "Моя статистика"

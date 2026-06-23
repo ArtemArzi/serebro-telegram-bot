@@ -11,6 +11,9 @@ class UploadStates(StatesGroup):
     
     # Waiting for salon selection
     waiting_for_salon = State()
+
+    # Waiting for master category selection
+    waiting_for_master_category = State()
     
     # Waiting for user name input
     waiting_for_name = State()
@@ -39,6 +42,7 @@ class StateData:
     
     # User data
     SALON = "salon"
+    MASTER_CATEGORY = "master_category"
     USER_NAME = "user_name"
     USER_ID = "user_id"
     UPLOAD_DATE = "upload_date"
@@ -85,16 +89,22 @@ class StateTransitions:
             None  # Cancel
         ],
         UploadStates.waiting_for_salon: [
-            UploadStates.waiting_for_name,
+            UploadStates.waiting_for_master_category,
             UploadStates.waiting_for_media  # Back
+        ],
+        UploadStates.waiting_for_master_category: [
+            UploadStates.waiting_for_name,
+            UploadStates.waiting_for_salon  # Back
         ],
         UploadStates.waiting_for_name: [
             UploadStates.confirming_upload,
-            UploadStates.waiting_for_salon  # Back
+            UploadStates.waiting_for_master_category  # Back
         ],
         UploadStates.confirming_upload: [
             None,  # Complete upload
-            UploadStates.waiting_for_name  # Back to edit name
+            UploadStates.waiting_for_name,  # Back to edit name
+            UploadStates.waiting_for_master_category,  # Back to edit category
+            UploadStates.waiting_for_salon  # Back to edit salon
         ]
     }
     

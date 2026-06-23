@@ -107,15 +107,15 @@ Google Sheets API error: <HttpError 404 when requesting ... returned "Requested 
 
 #### Решения:
 
-##### 🆔 Проверка GOOGLE_SHEETS_ID
+##### 🆔 Проверка GOOGLE_SPREADSHEET_ID
 ```bash
 # Из URL таблицы
 https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit#gid=0
 #                                    ^^^^^^^^^^^^
-# Это GOOGLE_SHEETS_ID
+# Это GOOGLE_SPREADSHEET_ID
 
 # Проверка в .env
-grep GOOGLE_SHEETS_ID .env
+grep GOOGLE_SPREADSHEET_ID .env
 ```
 
 ### Данные не записываются в таблицу
@@ -329,7 +329,7 @@ docker logs <container_id>
 docker-compose config
 
 # Проверка переменных окружения
-docker-compose exec serebro-bot env | grep -E "(BOT_TOKEN|GOOGLE_SHEETS_ID)"
+docker-compose exec serebro-bot env | grep -E "(BOT_TOKEN|GOOGLE_SPREADSHEET_ID)"
 ```
 
 ### Проблемы с ресурсами
@@ -402,7 +402,7 @@ def check_config():
     
     # Проверка обязательных переменных
     required_vars = [
-        'BOT_TOKEN', 'GOOGLE_SHEETS_ID', 
+        'BOT_TOKEN', 'GOOGLE_SPREADSHEET_ID',
         'ADMIN_CHAT_ID', 'MEDIA_CHAT_ID', 'ADMIN_USER_ID'
     ]
     

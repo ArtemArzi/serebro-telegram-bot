@@ -13,6 +13,7 @@
 
 - 📸 **Загрузку медиафайлов** высокого качества (фото/видео)
 - 🏢 **Выбор салона** из предустановленного списка  
+- 🏷️ **Выбор категории мастера** для аналитики
 - 📊 **Статистику и отчеты** по мастерам и салонам
 - 🔄 **Автоматическую пересылку** в админ-чаты
 - 📈 **Интеграцию с Google Sheets** для хранения данных
@@ -63,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/your-repo/serebro-telegram-bot/main
 BOT_TOKEN=your_telegram_bot_token
 
 # Google Sheets
-GOOGLE_SHEETS_ID=your_google_sheets_spreadsheet_id
+GOOGLE_SPREADSHEET_ID=your_google_sheets_spreadsheet_id
 
 # Admin Settings  
 ADMIN_CHAT_ID=admin_chat_id_for_notifications
@@ -118,7 +119,7 @@ pip install -r requirements.txt
 python main.py
 
 # Тестирование
-python -m pytest tests/
+python -m unittest discover -v
 ```
 
 ### Production:

@@ -23,6 +23,7 @@ class MonthlyReportData:
     avg_score: float
     top_employees: List[Dict[str, Any]]  # [{'name': str, 'uploads': int, 'score': int}]
     salon_stats: Dict[str, int]  # {salon_name: upload_count}
+    category_stats: Dict[str, int]  # {master_category: upload_count}
     period_start: str
     period_end: str
     month: int
@@ -77,7 +78,8 @@ class MonthlyReportGenerator:
                         'score': user['score'],
                         'photos': user['photos'],
                         'videos': user['videos'],
-                        'salon': user['salon']
+                        'salon': user['salon'],
+                        'master_category': user.get('master_category', '')
                     }
                     for user in users if user['uploads'] > 0
                 ],
@@ -95,6 +97,16 @@ class MonthlyReportGenerator:
             
             # Sort salons by upload count
             salon_stats = dict(sorted(salon_stats.items(), key=lambda x: x[1], reverse=True))
+
+            # Calculate master category statistics
+            category_stats = {}
+            for user in users:
+                category = user.get('master_category') or "Не указана"
+                if category not in category_stats:
+                    category_stats[category] = 0
+                category_stats[category] += user['uploads']
+
+            category_stats = dict(sorted(category_stats.items(), key=lambda x: x[1], reverse=True))
             
             # Generate period strings
             month_name = calendar.month_name[month]
@@ -109,6 +121,7 @@ class MonthlyReportGenerator:
                 avg_score=avg_score,
                 top_employees=top_employees,
                 salon_stats=salon_stats,
+                category_stats=category_stats,
                 period_start=period_start,
                 period_end=period_end,
                 month=month,
@@ -131,6 +144,7 @@ class MonthlyReportGenerator:
             avg_score=0.0,
             top_employees=[],
             salon_stats={},
+            category_stats={},
             period_start=f"01.{month:02d}.{year}",
             period_end=f"{last_day:02d}.{month:02d}.{year}",
             month=month,
@@ -157,11 +171,21 @@ class MonthlyReportGenerator:
                 report_text += "🏆 ТОП СОТРУДНИКОВ:\n"
                 for i, employee in enumerate(report_data.top_employees[:5], 1):
                     score_emoji = self._get_score_emoji(employee['score'])
-                    report_text += (f"{i}. {employee['name']} - {employee['uploads']} загрузок "
-                                  f"({employee['score']} баллов) {score_emoji}\n")
+                    category_text = f" / {employee['master_category']}" if employee.get('master_category') else ""
+                    report_text += (f"{i}. {employee['name']}{category_text} - {employee['uploads']} загрузок "
+                                    f"({employee['score']} баллов) {score_emoji}\n")
                 report_text += "\n"
             else:
                 report_text += "🏆 ТОП СОТРУДНИКОВ: нет данных\n\n"
+
+            # Master category statistics
+            if report_data.category_stats:
+                report_text += "🏷️ СТАТИСТИКА ПО КАТЕГОРИЯМ:\n"
+                for category, count in list(report_data.category_stats.items())[:5]:
+                    report_text += f"• {category}: {count} загрузок\n"
+                report_text += "\n"
+            else:
+                report_text += "🏷️ СТАТИСТИКА ПО КАТЕГОРИЯМ: нет данных\n\n"
             
             # Salon statistics
             if report_data.salon_stats:
@@ -256,7 +280,8 @@ class MonthlyReportGenerator:
             if report_data.top_employees:
                 detailed_text += "\n\n📋 ПОДРОБНАЯ СТАТИСТИКА СОТРУДНИКОВ:\n"
                 for i, employee in enumerate(report_data.top_employees, 1):
-                    detailed_text += (f"{i}. {employee['name']} ({employee['salon']})\n"
+                    category = employee.get('master_category') or "Не указана"
+                    detailed_text += (f"{i}. {employee['name']} ({employee['salon']}, {category})\n"
                                     f"   📸 Фото: {employee['photos']} | "
                                     f"🎥 Видео: {employee['videos']} | "
                                     f"⭐ Баллы: {employee['score']}\n")

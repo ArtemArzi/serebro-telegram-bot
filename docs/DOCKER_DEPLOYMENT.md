@@ -155,7 +155,7 @@ Create production `.env` file:
 ```bash
 # Core configuration
 BOT_TOKEN=your_bot_token_here
-ADMIN_CHAT_ID=576619503
+ADMIN_CHAT_ID=your_admin_chat_id
 GOOGLE_SPREADSHEET_ID=your_spreadsheet_id
 
 # Docker-specific optimizations

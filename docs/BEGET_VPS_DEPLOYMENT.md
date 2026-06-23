@@ -173,7 +173,7 @@ crontab -e
 ```bash
 # Essential Configuration
 BOT_TOKEN=your_telegram_bot_token_here
-ADMIN_CHAT_ID=576619503
+ADMIN_CHAT_ID=your_admin_chat_id
 GOOGLE_SPREADSHEET_ID=your_google_spreadsheet_id
 GOOGLE_CREDENTIALS_FILE=service_account.json
 

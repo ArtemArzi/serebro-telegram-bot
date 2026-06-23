@@ -21,6 +21,19 @@ logger = BotLoggers.get_handler_logger("media")
 # Dictionary to track media group collections
 media_group_buffers = {}
 
+
+def build_upload_confirmation_text(name: str, salon: str, master_category: str, photo_count: int, video_count: int) -> str:
+    """Build upload confirmation text shown before final submit"""
+    return (
+        f"📋 Подтверждение загрузки:\n\n"
+        f"👤 Имя: {name}\n"
+        f"📍 Салон: {salon}\n"
+        f"🏷️ Категория: {master_category}\n"
+        f"📸 Фото: {photo_count}\n"
+        f"🎥 Видео: {video_count}\n\n"
+        f"Все данные верны?"
+    )
+
 @router.message(StateFilter(UploadStates.waiting_for_media), F.photo)
 async def handle_photo_upload(message: Message, state: FSMContext):
     """Handle photo uploads in waiting_for_media state"""
@@ -366,14 +379,27 @@ async def process_media_group_after_delay(media_group_id: str, state: FSMContext
         if media_group_id in media_group_buffers:
             del media_group_buffers[media_group_id]
 
-async def forward_media_to_admin(bot, photos: list, videos: list, name: str, salon: str, user_id: int):
+async def forward_media_to_admin(
+    bot,
+    photos: list,
+    videos: list,
+    name: str,
+    salon: str,
+    master_category: str,
+    user_id: int
+):
     """Forward uploaded media files to admin chat"""
     try:
         # Use MEDIA_CHAT_ID for media files, ADMIN_CHAT_ID for notifications
         media_chat_id = settings.MEDIA_CHAT_ID
         
         # Create description message
-        description = f"📸 Медиафайлы от: {name}\n📍 Салон: {salon}\n🆔 User ID: {user_id}"
+        description = (
+            f"📸 Медиафайлы от: {name}\n"
+            f"📍 Салон: {salon}\n"
+            f"🏷️ Категория: {master_category}\n"
+            f"🆔 User ID: {user_id}"
+        )
         
         # Send description first
         await bot.send_message(
@@ -577,18 +603,20 @@ async def callback_salon_selection(callback: CallbackQuery, state: FSMContext):
         selected_salon = settings.SALONS[salon_index]
         logger.info(f"User {user_id} selected salon: {selected_salon}")
         
-        # Save selected salon to state data
-        await state.update_data({StateData.SALON: selected_salon})
+        # Save selected salon to state data and require category selection
+        await state.update_data({
+            StateData.SALON: selected_salon,
+            StateData.MASTER_CATEGORY: None
+        })
         
-        # Move to name input state
-        await state.set_state(UploadStates.waiting_for_name)
+        # Move to master category selection state
+        await state.set_state(UploadStates.waiting_for_master_category)
         
-        # Send name input prompt
+        # Send category selection prompt
         await callback.message.edit_text(
             f"📍 Выбранный салон: {selected_salon}\n\n"
-            f"👤 Теперь введите ваше имя и фамилию\n"
-            f"(точно как в программе yclients):",
-            reply_markup=Keyboards.back_to_main()
+            f"{Messages.CHOOSE_MASTER_CATEGORY}",
+            reply_markup=Keyboards.master_category_selection()
         )
         
         await callback.answer()
@@ -598,6 +626,87 @@ async def callback_salon_selection(callback: CallbackQuery, state: FSMContext):
         await callback.answer("❌ Ошибка выбора салона", show_alert=True)
     except Exception as e:
         logger.error(f"Error in salon selection callback: {e}")
+        await callback.answer("❌ Произошла ошибка", show_alert=True)
+
+@router.callback_query(lambda c: CallbackData.is_master_category_callback(c.data), StateFilter(UploadStates.waiting_for_master_category))
+async def callback_master_category_selection(callback: CallbackQuery, state: FSMContext):
+    """Handle master category selection callbacks"""
+    try:
+        user_id = callback.from_user.id
+
+        category_index = CallbackData.parse_master_category_callback(callback.data)
+
+        if category_index < 0 or category_index >= len(settings.MASTER_CATEGORIES):
+            await callback.answer("❌ Неверный выбор категории", show_alert=True)
+            return
+
+        selected_category = settings.MASTER_CATEGORIES[category_index]
+        logger.info(f"User {user_id} selected master category: {selected_category}")
+
+        await state.update_data({StateData.MASTER_CATEGORY: selected_category})
+
+        data = await state.get_data()
+        salon = data.get(StateData.SALON, "Не выбран")
+        existing_name = data.get(StateData.USER_NAME)
+
+        if existing_name:
+            photo_count = data.get(StateData.PHOTO_COUNT, 0)
+            video_count = data.get(StateData.VIDEO_COUNT, 0)
+
+            await state.set_state(UploadStates.confirming_upload)
+            await callback.message.edit_text(
+                build_upload_confirmation_text(
+                    existing_name,
+                    salon,
+                    selected_category,
+                    photo_count,
+                    video_count
+                ),
+                reply_markup=Keyboards.upload_confirmation(
+                    salon,
+                    existing_name,
+                    photo_count,
+                    video_count,
+                    selected_category
+                )
+            )
+        else:
+            await state.set_state(UploadStates.waiting_for_name)
+            await callback.message.edit_text(
+                f"📍 Выбранный салон: {salon}\n"
+                f"🏷️ Категория: {selected_category}\n\n"
+                f"👤 Теперь введите ваше имя и фамилию\n"
+                f"(точно как в программе yclients):",
+                reply_markup=Keyboards.back_to_main()
+            )
+
+        await callback.answer()
+
+    except ValueError as e:
+        logger.error(f"Error parsing master category callback data: {e}")
+        await callback.answer("❌ Ошибка выбора категории", show_alert=True)
+    except Exception as e:
+        logger.error(f"Error in master category selection callback: {e}")
+        await callback.answer("❌ Произошла ошибка", show_alert=True)
+
+@router.callback_query(F.data == CallbackData.BACK_TO_SALON, StateFilter(UploadStates.waiting_for_master_category))
+async def callback_back_to_salon(callback: CallbackQuery, state: FSMContext):
+    """Handle back to salon selection button from master category selection"""
+    try:
+        user_id = callback.from_user.id
+        logger.info(f"User {user_id} going back to salon selection from category selection")
+
+        await state.set_state(UploadStates.waiting_for_salon)
+
+        await callback.message.edit_text(
+            "🏢 Выберите салон:",
+            reply_markup=Keyboards.salon_selection()
+        )
+
+        await callback.answer()
+
+    except Exception as e:
+        logger.error(f"Error in back to salon callback: {e}")
         await callback.answer("❌ Произошла ошибка", show_alert=True)
 
 @router.callback_query(F.data == CallbackData.BACK_TO_UPLOAD, StateFilter(UploadStates.waiting_for_salon))
@@ -662,6 +771,7 @@ async def handle_name_input(message: Message, state: FSMContext):
         # Get all data for confirmation
         data = await state.get_data()
         salon = data.get(StateData.SALON, "Не выбран")
+        master_category = data.get(StateData.MASTER_CATEGORY, "Не выбрана")
         photo_count = data.get(StateData.PHOTO_COUNT, 0)
         video_count = data.get(StateData.VIDEO_COUNT, 0)
         
@@ -669,17 +779,21 @@ async def handle_name_input(message: Message, state: FSMContext):
         await state.set_state(UploadStates.confirming_upload)
         logger.info(f"User {user_id} moved to confirming_upload state")
         
-        # Send confirmation message
-        confirmation_text = (
-            f"📋 Подтверждение загрузки:\n\n"
-            f"👤 Имя: {name}\n"
-            f"📍 Салон: {salon}\n"
-            f"📸 Фото: {photo_count}\n"
-            f"🎥 Видео: {video_count}\n\n"
-            f"Все данные верны?"
+        confirmation_text = build_upload_confirmation_text(
+            name,
+            salon,
+            master_category,
+            photo_count,
+            video_count
         )
         
-        keyboard = Keyboards.upload_confirmation(salon, name, photo_count, video_count)
+        keyboard = Keyboards.upload_confirmation(
+            salon,
+            name,
+            photo_count,
+            video_count,
+            master_category
+        )
         logger.info(f"User {user_id} sent confirmation keyboard with {len(keyboard.inline_keyboard)} buttons")
         
         await message.answer(
@@ -755,12 +869,16 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
         data = await state.get_data()
         name = data.get(StateData.USER_NAME, "Не указано")
         salon = data.get(StateData.SALON, "Не выбран")
+        master_category = data.get(StateData.MASTER_CATEGORY, "Не выбрана")
         photo_count = data.get(StateData.PHOTO_COUNT, 0)
         video_count = data.get(StateData.VIDEO_COUNT, 0)
         photos = data.get(StateData.PHOTOS, [])
         videos = data.get(StateData.VIDEOS, [])
         
-        logger.info(f"User {user_id} confirming upload: {name} from {salon}, {photo_count} photos, {video_count} videos")
+        logger.info(
+            f"User {user_id} confirming upload: {name} from {salon}, "
+            f"category={master_category}, {photo_count} photos, {video_count} videos"
+        )
         
         # Import Google Sheets service and Bot from the handler context
         from services.google_sheets import GoogleSheetsService
@@ -772,6 +890,7 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
         sheets_result = await sheets_service.add_upload_record(
             name=name,
             salon=salon,
+            master_category=master_category,
             photo_count=photo_count,
             video_count=video_count,
             telegram_id=user_id
@@ -783,6 +902,7 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
                 f"📸 Новая загрузка материалов\n\n"
                 f"👤 Имя: {name}\n"
                 f"📍 Салон: {salon}\n"
+                f"🏷️ Категория: {master_category}\n"
                 f"📸 Фото: {photo_count}\n"
                 f"🎥 Видео: {video_count}\n"
                 f"🆔 Telegram ID: {user_id}\n"
@@ -810,7 +930,7 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
         # Forward media files to media chat
         try:
             logger.info(f"Attempting to forward {len(photos)} photos and {len(videos)} videos to MEDIA_CHAT_ID: {settings.MEDIA_CHAT_ID}")
-            await forward_media_to_admin(callback.bot, photos, videos, name, salon, user_id)
+            await forward_media_to_admin(callback.bot, photos, videos, name, salon, master_category, user_id)
             logger.info(f"Media files successfully forwarded to media chat for user {user_id}")
         except Exception as media_error:
             logger.error(f"Failed to forward media files to media chat: {media_error}")
@@ -836,6 +956,7 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
                 f"📊 Ваши данные:\n"
                 f"👤 Имя: {name}\n"
                 f"📍 Салон: {salon}\n"
+                f"🏷️ Категория: {master_category}\n"
                 f"📸 Фото: {photo_count}\n"
                 f"🎥 Видео: {video_count}\n\n"
                 f"Материалы отправлены на обработку. Спасибо!"
@@ -857,6 +978,7 @@ async def callback_confirm_upload(callback: CallbackQuery, state: FSMContext):
                 f"📊 Ваши данные:\n"
                 f"👤 Имя: {name}\n"
                 f"📍 Салон: {salon}\n"
+                f"🏷️ Категория: {master_category}\n"
                 f"📸 Фото: {photo_count}\n"
                 f"🎥 Видео: {video_count}\n\n"
                 f"Материалы получены, но возникла проблема с сохранением в базу данных.\n"
@@ -887,9 +1009,11 @@ async def callback_edit_name(callback: CallbackQuery, state: FSMContext):
         # Get current data
         data = await state.get_data()
         salon = data.get(StateData.SALON, "Не выбран")
+        master_category = data.get(StateData.MASTER_CATEGORY, "Не выбрана")
         
         await callback.message.edit_text(
-            f"📍 Выбранный салон: {salon}\n\n"
+            f"📍 Выбранный салон: {salon}\n"
+            f"🏷️ Категория: {master_category}\n\n"
             f"👤 Введите ваше имя и фамилию\n"
             f"(точно как в программе yclients):",
             reply_markup=Keyboards.back_to_main()
@@ -901,6 +1025,30 @@ async def callback_edit_name(callback: CallbackQuery, state: FSMContext):
         logger.error(f"Error in edit name callback: {e}")
         await callback.answer("❌ Произошла ошибка", show_alert=True)
 
+@router.callback_query(F.data == CallbackData.EDIT_MASTER_CATEGORY, StateFilter(UploadStates.confirming_upload))
+async def callback_edit_master_category(callback: CallbackQuery, state: FSMContext):
+    """Handle edit master category button - go back to category selection"""
+    try:
+        user_id = callback.from_user.id
+        logger.info(f"User {user_id} editing master category from confirmation")
+
+        await state.set_state(UploadStates.waiting_for_master_category)
+
+        data = await state.get_data()
+        salon = data.get(StateData.SALON, "Не выбран")
+
+        await callback.message.edit_text(
+            f"📍 Выбранный салон: {salon}\n\n"
+            f"{Messages.CHOOSE_MASTER_CATEGORY}",
+            reply_markup=Keyboards.master_category_selection()
+        )
+
+        await callback.answer()
+
+    except Exception as e:
+        logger.error(f"Error in edit master category callback: {e}")
+        await callback.answer("❌ Произошла ошибка", show_alert=True)
+
 @router.callback_query(F.data == CallbackData.EDIT_SALON, StateFilter(UploadStates.confirming_upload))
 async def callback_edit_salon(callback: CallbackQuery, state: FSMContext):
     """Handle edit salon button - go back to salon selection"""
@@ -910,6 +1058,7 @@ async def callback_edit_salon(callback: CallbackQuery, state: FSMContext):
         
         # Move back to salon selection state
         await state.set_state(UploadStates.waiting_for_salon)
+        await state.update_data({StateData.MASTER_CATEGORY: None})
         
         # Get current media count
         data = await state.get_data()

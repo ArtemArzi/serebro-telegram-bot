@@ -127,7 +127,7 @@ jobs:
 1. Settings -> Secrets and variables -> Actions
 2. Добавить secrets:
    - `BOT_TOKEN`
-   - `GOOGLE_SHEETS_ID`
+   - `GOOGLE_SPREADSHEET_ID`
    - `ADMIN_CHAT_ID`
    - `MEDIA_CHAT_ID`
    - `ADMIN_USER_ID`
