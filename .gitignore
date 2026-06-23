@@ -57,6 +57,10 @@ cleanup_*.py
 improvements_*.py
 monthly_report_daemon.py
 
+# Keep real test suites versioned.
+!tests/
+!tests/test_*.py
+
 # Temporary images
 *.jpg
 *.jpeg
